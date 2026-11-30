@@ -1,0 +1,101 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser()
+        && (request.auth.token.email == 'schyyse@gmail.com'
+            || request.auth.token.email == 'niardy.aditya.rachman.09@gmail.com');
+    }
+
+    function isValidAvatar(url, isGuestPost) {
+      return url is string && url.size() <= 20000 && (
+        url == '' ||
+        (!isGuestPost && url.matches('^https://.*')) ||
+        (isGuestPost && url.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'))
+      );
+    }
+
+    function isValidComment(data) {
+      return data.keys().hasAll(['authorUid', 'authorName', 'authorPhotoUrl', 'message', 'isGuest', 'createdAt'])
+        && data.keys().hasOnly(['authorUid', 'authorName', 'authorPhotoUrl', 'message', 'isGuest', 'createdAt'])
+        && data.isGuest is bool
+        && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100
+        && isValidAvatar(data.authorPhotoUrl, data.isGuest)
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 1000
+        && data.createdAt is timestamp;
+    }
+
+    function isAuthorizedGoogleCreate(data) {
+      return isVerifiedUser()
+        && data.isGuest == false
+        && data.authorUid == request.auth.uid;
+    }
+
+    function isAuthorizedGuestCreate(data) {
+      return data.isGuest == true
+        && data.authorUid == 'guest';
+    }
+
+    function isValidContactMessage(data) {
+      return data.keys().hasAll(['name', 'email', 'subject', 'message', 'createdAt'])
+        && data.keys().hasOnly(['name', 'email', 'subject', 'message', 'createdAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 255
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$')
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 120
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 1000
+        && data.createdAt is timestamp;
+    }
+
+    match /comments/{commentId} {
+      allow get: if isValidId(commentId);
+      allow list: if true;
+      allow create: if isValidId(commentId)
+        && isValidComment(incoming())
+        && incoming().createdAt == request.time
+        && (isAuthorizedGoogleCreate(incoming()) || isAuthorizedGuestCreate(incoming()));
+      allow update: if false;
+      allow delete: if isVerifiedUser()
+        && isValidId(commentId)
+        && (
+          isAdmin() ||
+          ((!('isGuest' in existing()) || existing().isGuest == false) && existing().authorUid == request.auth.uid)
+        );
+    }
+
+    match /contact_messages/{messageId} {
+      allow get: if isAdmin() && isValidId(messageId);
+      allow list: if isAdmin();
+      allow create: if isValidId(messageId)
+        && isValidContactMessage(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(messageId);
+    }
+  }
+}

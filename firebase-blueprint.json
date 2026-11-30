@@ -1,0 +1,96 @@
+{
+  "entities": {
+    "Comment": {
+      "title": "Comment",
+      "description": "A public portfolio guestbook comment authored either by a verified Google user or directly by a guest visitor.",
+      "type": "object",
+      "properties": {
+        "authorUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the comment author, or 'guest' for unauthenticated guest comments.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Display name of the comment author (Google displayName or guest input).",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "authorPhotoUrl": {
+          "type": "string",
+          "description": "Google profile photo URL or compact resized avatar data URL (max 20000 chars), or empty string for initial avatar.",
+          "maxLength": 20000
+        },
+        "message": {
+          "type": "string",
+          "description": "The comment message text.",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "isGuest": {
+          "type": "boolean",
+          "description": "True when posted directly as a guest without Google sign-in; false when authenticated via Google."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the comment was posted."
+        }
+      },
+      "required": ["authorUid", "authorName", "authorPhotoUrl", "message", "isGuest", "createdAt"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "A private contact inquiry submitted via the portfolio Send a Message form.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Sender full name.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Sender reply-to email address (PII - admin read only).",
+          "minLength": 5,
+          "maxLength": 255
+        },
+        "subject": {
+          "type": "string",
+          "description": "Inquiry subject line.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "message": {
+          "type": "string",
+          "description": "Body of the inquiry.",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the inquiry was sent."
+        }
+      },
+      "required": ["name", "email", "subject", "message", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/comments/{commentId}": {
+      "schema": {
+        "$ref": "#/entities/Comment"
+      },
+      "description": "Public portfolio comments supporting both verified Google accounts and direct guest comments."
+    },
+    "/contact_messages/{messageId}": {
+      "schema": {
+        "$ref": "#/entities/ContactMessage"
+      },
+      "description": "Private contact form submissions readable only by the portfolio owner/admin."
+    }
+  }
+}
